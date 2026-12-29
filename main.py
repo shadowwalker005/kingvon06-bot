@@ -81,7 +81,6 @@ async def server(interaction: discord.Interaction):
 
 
 @bot.tree.command(name="userinfo", description="ดูข้อมูลผู้ใช้")
-@app.commands.describe(member="เลือกสมาชิก (ไม่เลือกจะดูของตัวเอง)")
 async def userinfo(interaction: discord.Interaction, member: Optional[discord.Member] = None):
     target = member or interaction.user
     await interaction.response.send_message(
@@ -90,7 +89,6 @@ async def userinfo(interaction: discord.Interaction, member: Optional[discord.Me
 
 
 @bot.tree.command(name="roll", description="ทอยลูกเต๋า")
-@app.commands.describe(sides="จำนวนหน้าลูกเต๋า (ค่าเริ่มต้น 6)")
 async def roll(interaction: discord.Interaction, sides: int = 6):
     sides = max(2, min(sides, 1000))
     result = random.randint(1, sides)
@@ -104,7 +102,6 @@ async def coin(interaction: discord.Interaction):
 
 
 @bot.tree.command(name="choose", description="ให้บอทช่วยเลือก (คั่นด้วยลูกน้ำ ,)")
-@app.commands.describe(options="เช่น ข้าวผัด, กะเพรา, ราเมง")
 async def choose(interaction: discord.Interaction, options: str):
     items = [x.strip() for x in options.split(",") if x.strip()]
     if len(items) < 2:
@@ -114,14 +111,11 @@ async def choose(interaction: discord.Interaction, options: str):
 
 
 @bot.tree.command(name="say", description="ให้บอทพูดตาม")
-@app.commands.describe(text="ข้อความที่อยากให้บอทพิมพ์")
 async def say(interaction: discord.Interaction, text: str):
     await interaction.response.send_message(text)
 
 
 @bot.tree.command(name="clear", description="ลบข้อความล่าสุดในห้อง (ต้องมีสิทธิ์ Manage Messages)")
-@app.commands.describe(amount="จำนวนข้อความ (1-50)")
-@app.commands.default_permissions(manage_messages=True)
 async def clear(interaction: discord.Interaction, amount: int = 10):
     if not interaction.channel or not hasattr(interaction.channel, "purge"):
         await interaction.response.send_message("ห้องนี้ลบข้อความไม่ได้", ephemeral=True)
