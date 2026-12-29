@@ -1,136 +1,132 @@
-import json
-import os
-import random
-from datetime import timedelta
-from pathlib import Path
-from threading import Thread
 import discord
 from discord import app_commands
-from flask import Flask
+from google.colab import userdata
 
-app = Flask(__name__)
+# ดึงโทเคนจากข้อมูลลับ
+TOKEN = userdata.get("DISCORD_TOKEN")
 
-@app.route("/")
-def home():
-    return "Kingvon06 is online!"
+if not TOKEN:
+    raise RuntimeError("ไม่พบ DISCORD_TOKEN ในข้อมูลลับ")
 
-def run_flask():
-    app.run(host="0.0.0.0", port=8080)
+class Kingvon06(discord.Client):
+    def __init__(self):
+        super().__init__(intents=discord.Intents.default())
+        self.tree = app_commands.CommandTree(self)
 
-def keep_alive():
-    Thread(target=run_flask, daemon=True).start()
+    async def setup_hook(self):
+        synced = await self.tree.sync()
+        print(f"ลงทะเบียนคำสั่งแล้ว {len(synced)} คำสั่ง")
 
-TOKEN = os.getenv("DISCORD_TOKEN", "").strip()
-DATA_FILE = Path("xp_data.json")
-BAD_WORDS = ["ไอ้สัส", "ควย", "เหี้ย", "เย็ด"]
+bot = Kingvon06()
 
-def load_xp() -> dict:
-    if DATA_FILE.exists():
-        return json.loads(DATA_FILE.read_text(encoding="utf-8"))
-    return {}
-
-def save_xp(data: dict) -> None:
-    DATA_FILE.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-
-def get_level(xp: int) -> int:
-    return (xp // 50) + 1
-
-intents = discord.Intents.default()
-intents.message_content = True
-intents.members = True
-
-client = discord.Client(intents=intents)
-tree = app_commands.CommandTree(client)
-
-@client.event
+@bot.event
 async def on_ready():
-    await tree.sync()
-    print(f"Kingvon06 is online as {client.user}")
+    print(f"Kingvon06 ออนไลน์แล้ว: {bot.user}")
 
-@client.event
-async def on_member_join(member: discord.Member):
-    ch = member.guild.system_channel
-    if ch:
-        await ch.send(f"ยินดีต้อนรับ {member.mention} เข้าสู่เซิร์ฟเวอร์!")
-
-@client.event
-async def on_member_remove(member: discord.Member):
-    ch = member.guild.system_channel
-    if ch:
-        await ch.send(f"{member.name} ออกจากเซิร์ฟเวอร์ไปแล้ว")
-
-@client.event
-async def on_message(message: discord.Message):
-    if message.author.bot or not message.guild:
-        return
-
-    text_lower = message.content.lower()
-    if any(w in text_lower for w in BAD_WORDS):
-        await message.delete()
-        await message.channel.send(f"{message.author.mention} ห้ามใช้คำไม่สุภาพนะ", delete_after=5)
-        return
-
-    data = load_xp()
-    uid = str(message.author.id)
-    old_xp = data.get(uid, 0)
-    old_lv = get_level(old_xp)
-    new_xp = old_xp + 10
-    new_lv = get_level(new_xp)
-    data[uid] = new_xp
-    save_xp(data)
-
-    if new_lv > old_lv:
-        await message.channel.send(f"🎉 {message.author.mention} เลเวลอัปเป็น Lv.{new_lv} แล้ว!")
-
-# --- พื้นฐาน ---
-@tree.command(name="ping", description="เช็กการตอบสนองของบอท")
+# คำสั่ง ping
+@bot.tree.command(name="ping", description="ตรวจสอบสถานะบอต")
 async def ping(interaction: discord.Interaction):
-    await interaction.response.send_message("Kingvon06 is online!")
+    await interaction.response.send_message(
+        "Kingvon06 ออนไลน์แล้ว! พร้อมให้บริการ"
+    )
 
-@tree.command(name="hello", description="ทักทายบอท")
+# คำสั่ง hello
+@bot.tree.command(name="hello", description="ทักทาย Kingvon06")
 async def hello(interaction: discord.Interaction):
-    await interaction.response.send_message(f"สวัสดี {interaction.user.mention}!")
+    await interaction.response.send_message(
+        f"สวัสดี {interaction.user.mention}!"
+    )
 
-@tree.command(name="info", description="แสดงข้อมูลเวอร์ชันของบอท")
+# คำสั่ง info
+@bot.tree.command(name="info", description="ดูข้อมูลบอต")
 async def info(interaction: discord.Interaction):
-    await interaction.response.send_message("Kingvon06 เวอร์ชัน 1.0 กำลังทำงานอยู่!")
+    await interaction.response.send_message(
+        "Kingvon06 เวอร์ชัน 2.0 กำลังทำงานอยู่!"
+    )
 
-# --- ดูแลเซิร์ฟเวอร์ ---
-@tree.command(name="kick", description="เตะสมาชิกออกจากเซิร์ฟเวอร์")
-@app_commands.checks.has_permissions(kick_members=True)
-async def kick(interaction: discord.Interaction, member: discord.Member, reason: str = "ไม่ระบุเหตุผล"):
-    await member.kick(reason=reason)
-    await interaction.response.send_message(f"เตะ {member.mention} แล้ว | เหตุผล: {reason}")
+# สร้างข้อมูลโปรไฟล์สมาชิก
+def create_profile(member: discord.Member):
+    embed = discord.Embed(
+        title=f"ข้อมูลสมาชิก: {member.display_name}",
+        color=discord.Color.blue()
+    )
+    embed.set_thumbnail(url=member.display_avatar.url)
+    embed.add_field(name="ชื่อบัญชี", value=str(member), inline=False)
+    embed.add_field(name="รหัสสมาชิก", value=str(member.id), inline=False)
+    embed.add_field(
+        name="วันที่สร้างบัญชี",
+        value=discord.utils.format_dt(member.created_at, style="F"),
+        inline=False
+    )
+    if member.joined_at:
+        embed.add_field(
+            name="วันที่เข้าร่วมเซิร์ฟเวอร์",
+            value=discord.utils.format_dt(member.joined_at, style="F"),
+            inline=False
+        )
+    return embed
 
-@tree.command(name="ban", description="แบนสมาชิกออกจากเซิร์ฟเวอร์")
-@app_commands.checks.has_permissions(ban_members=True)
-async def ban(interaction: discord.Interaction, member: discord.Member, reason: str = "ไม่ระบุเหตุผล"):
-    await member.ban(reason=reason)
-    await interaction.response.send_message(f"แบน {member.mention} แล้ว | เหตุผล: {reason}")
-
-@tree.command(name="timeout", description="พักการใช้งานสมาชิกชั่วคราว (นาที)")
-@app_commands.checks.has_permissions(moderate_members=True)
-async def timeout(interaction: discord.Interaction, member: discord.Member, minutes: int = 10):
-    until = discord.utils.utcnow() + timedelta(minutes=max(1, minutes))
-    await member.timeout(until)
-    await interaction.response.send_message(f"พัก {member.mention} เป็นเวลา {minutes} นาที")
-
-@tree.command(name="clear", description="ลบข้อความล่าสุดในช่อง (1-100)")
-@app_commands.checks.has_permissions(manage_messages=True)
-async def clear(interaction: discord.Interaction, amount: int = 5):
-    if not interaction.channel or not hasattr(interaction.channel, "purge"):
-        await interaction.response.send_message("ลบในช่องนี้ไม่ได้", ephemeral=True)
+# คำสั่ง profile
+@bot.tree.command(name="profile", description="ดูโปรไฟล์สมาชิก")
+@app_commands.describe(member="เลือกสมาชิกที่ต้องการดู")
+async def profile(
+    interaction: discord.Interaction,
+    member: discord.Member = None
+):
+    target = member or interaction.user
+    if not isinstance(target, discord.Member):
+        await interaction.response.send_message(
+            "ใช้คำสั่งนี้ภายในเซิร์ฟเวอร์นะ",
+            ephemeral=True
+        )
         return
-    amount = max(1, min(amount, 100))
+
+    await interaction.response.send_message(embed=create_profile(target))
+
+# คำสั่ง userinfo
+@bot.tree.command(name="userinfo", description="ดูข้อมูลสมาชิก")
+@app_commands.describe(member="เลือกสมาชิกที่ต้องการดู")
+async def userinfo(
+    interaction: discord.Interaction,
+    member: discord.Member = None
+):
+    target = member or interaction.user
+    if not isinstance(target, discord.Member):
+        await interaction.response.send_message(
+            "ใช้คำสั่งนี้ภายในเซิร์ฟเวอร์นะ",
+            ephemeral=True
+        )
+        return
+
+    await interaction.response.send_message(embed=create_profile(target))
+
+# คำสั่ง clear
+@bot.tree.command(name="clear", description="ลบข้อความในห้องแชต")
+@app_commands.describe(amount="จำนวนข้อความที่ต้องการลบ ตั้งแต่ 1 ถึง 100")
+async def clear(
+    interaction: discord.Interaction,
+    amount: app_commands.Range[int, 1, 100]
+):
+    if not interaction.user.guild_permissions.manage_messages:
+        await interaction.response.send_message(
+            "มึงไม่มีสิทธิ์จัดการข้อความในห้องนี้",
+            ephemeral=True
+        )
+        return
+
+    if not interaction.app_permissions.manage_messages:
+        await interaction.response.send_message(
+            "บอตยังไม่มีสิทธิ์จัดการข้อความ กรุณาให้สิทธิ์ Manage Messages",
+            ephemeral=True
+        )
+        return
+
     await interaction.response.defer(ephemeral=True)
     deleted = await interaction.channel.purge(limit=amount)
-    await interaction.followup.send(f"ลบไปแล้ว {len(deleted)} ข้อความ", ephemeral=True)
 
-# --- สมาชิก & XP ---
-@tree.command(name="profile", description="ดูข้อมูลสมาชิก")
-async def profile(interaction: discord.Interaction, member: discord.Member = None):
-    target = member or interaction.user
-    xp = load_xp().get(str(target.id), 0)
-    await interaction.response.send_message(f"ผู้ใช้: {target.mention} | ID: {target.id} | XP: {xp} | Lv.{get_level(xp)}")
+    await interaction.followup.send(
+        f"ลบข้อความเรียบร้อยแล้ว {len(deleted)} ข้อความ",
+        ephemeral=True
+    )
 
-@tree.command(name="rank", description="ดูระดับและค่าประ
+bot.run(TOKEN)
