@@ -132,5 +132,3 @@ async def clear(interaction: discord.Interaction, amount: int = 10):
     await interaction.followup.send(f"ลบแล้ว {len(deleted)} ข้อความ", ephemeral=True)
 
 
-@bot.tree.command(name="kick", description="เตะสมาชิกออกจากเซิร์ฟ")
-@app.comma
